@@ -6,7 +6,7 @@ depth, latency, reliability, and ranking stability. It does not generate
 answers or crawl result pages during the retrieval phase.
 
 The runner currently supports Exa, Kagi subscriber-session search, Context.dev,
-Octen, Parallel.ai, Perplexity, Brave Search, Tavily, and Keenable (opt-in with `--providers keenable`). The benchmark design and metric definitions
+Octen, Parallel.ai, Perplexity, Brave Search, Tavily, Keenable (opt-in with `--providers keenable`), and TinySearch (opt-in with `--providers tinyfish`). The benchmark design and metric definitions
 are documented in [the benchmark design](docs/benchmark-design.md).
 
 ## Repository layout
@@ -54,16 +54,21 @@ export PERPLEXITY_API_KEY=...
 export BRAVE_API_KEY=...
 export TAVILY_API_KEY=...
 export KEENABLE_API_KEY=...   # optional; Keenable also works without a key
+export TINYFISH_API_KEY=...   # only for the opt-in tinyfish provider
 ```
 
-Keenable is not in the default provider set. To include it in a run:
+Keenable and TinySearch are not in the default provider set. To include them
+in a run, name them in `--providers`:
 
 ```bash
 python runners/run_benchmark.py \
   --queries data/queries.csv \
   --out runs/local-run \
-  --providers keenable
+  --providers keenable,tinyfish
 ```
+
+TinySearch applies rate limits per account. Use `--delay-ms` to space requests
+if you hit them; 429s are recorded as `rate_limit` failures.
 
 Kagi uses the installed subscriber-session `kagi` CLI path. It is not read
 from a value committed to this repository.

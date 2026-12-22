@@ -69,7 +69,7 @@ USAGE_FIELDS = [
 
 DEFAULT_PROVIDERS = ("exa", "context", "octen", "kagi_session", "parallel", "perplexity", "brave", "tavily")
 # Opt-in providers accepted by --providers, not included in a default run.
-SUPPORTED_PROVIDERS = DEFAULT_PROVIDERS + ("keenable",)
+SUPPORTED_PROVIDERS = DEFAULT_PROVIDERS + ("keenable", "tinyfish")
 CONTEXT_API_KEY_NAMES = ("CONTEXT_DEV_API_KEY", "CONTEXT_DEV_API_KEY_2")
 DEFAULT_QUERY_FILE = Path(__file__).resolve().parents[1] / "data" / "queries.csv"
 TRACKING_QUERY_KEYS = {
@@ -272,6 +272,18 @@ def provider_request(
             payload,
         )
 
+    if provider == "tinyfish":
+        # Docs: https://docs.tinyfish.ai/tinysearch/api/search
+        # A trailing newline would put the key in http.client's error text.
+        key = get_env("TINYFISH_API_KEY").strip()
+        if not key:
+            raise RuntimeError("missing TINYFISH_API_KEY")
+        return (
+            "https://api.search.tinyfish.ai/?" + urlencode({"query": query}),
+            {"X-API-Key": key, "X-TF-Client-Name": "websearch-bench"},
+            {"query": query},
+        )
+
     raise ValueError(f"provider {provider!r} is not an HTTP provider")
 
 
@@ -382,6 +394,10 @@ def provider_results(provider: str, payload: Any) -> tuple[list[dict[str, Any]],
         results = payload.get("results") if isinstance(payload, dict) else None
         request_id = ""
         total_cost = ""
+    elif provider == "tinyfish":
+        results = payload.get("results") if isinstance(payload, dict) else None
+        request_id = ""
+        total_cost = ""
     else:
         raise ValueError(provider)
 
@@ -446,6 +462,9 @@ def result_fields(provider: str, item: dict[str, Any]) -> tuple[str, str, str, s
     elif provider == "keenable":
         snippet = str(item.get("snippet") or item.get("description") or "")
         published = str(item.get("published_at") or "")
+    elif provider == "tinyfish":
+        snippet = str(item.get("snippet") or "")
+        published = str(item.get("date") or "")
     else:
         snippet = str(item.get("snippet") or "")
         published = str(item.get("published") or "")
@@ -470,6 +489,7 @@ def write_manifest(out_dir: Path, args: argparse.Namespace, query_count: int) ->
             "brave": "Brave Search API Web Search endpoint with count=10",
             "tavily": "Tavily Search API endpoint with max_results=10",
             "keenable": "Keenable Search API with max_results=10; KEENABLE_API_KEY uses /v1/search, otherwise the public endpoint",
+            "tinyfish": "TinySearch API GET request for the default first page (page=0, up to 10 results; no result-count parameter) with default location (US) and language (en)",
         },
         "kagi_session_note": "kagi_session uses the subscriber CLI path, not the exhausted Kagi Search API key path",
         "usage_log": "provider_usage.csv",
@@ -570,7 +590,7 @@ def run(args: argparse.Namespace) -> int:
                             error_type = classify_error(status, detail)
                             (raw_path.with_suffix(".stderr")).write_bytes(stderr)
                     else:
-                        method = "GET" if provider in ("brave",) else "POST"
+                        method = "GET" if provider in ("brave", "tinyfish") else "POST"
                         context_key_index = 0
                         if provider == "context":
                             context_key_index = context_request_index

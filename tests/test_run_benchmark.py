@@ -271,6 +271,82 @@ class ProviderContractTests(unittest.TestCase):
             ("https://keenable.example.org/page", "https://keenable.example.org/page", "Keenable result", "Keenable snippet\t2026-08-03T00:00:00Z"),
         )
 
+    def test_tinyfish_is_opt_in_not_default(self) -> None:
+        args = parse_args(["--out", "/tmp/provider-contract-test"])
+        self.assertIn("tinyfish", SUPPORTED_PROVIDERS)
+        self.assertNotIn("tinyfish", DEFAULT_PROVIDERS)
+        self.assertNotIn("tinyfish", args.providers)
+        selected = parse_args(["--out", "/tmp/provider-contract-test", "--providers", "tinyfish"])
+        self.assertEqual(selected.providers, ["tinyfish"])
+
+    def test_tinyfish_request_shape(self) -> None:
+        previous = os.environ.get("TINYFISH_API_KEY")
+        os.environ["TINYFISH_API_KEY"] = "test-tinyfish-key"
+        try:
+            url, headers, payload = provider_request("tinyfish", "find the official Python docs")
+        finally:
+            if previous is None:
+                os.environ.pop("TINYFISH_API_KEY", None)
+            else:
+                os.environ["TINYFISH_API_KEY"] = previous
+        self.assertEqual(url, "https://api.search.tinyfish.ai/?query=find+the+official+Python+docs")
+        self.assertEqual(headers, {"X-API-Key": "test-tinyfish-key", "X-TF-Client-Name": "websearch-bench"})
+        self.assertEqual(payload, {"query": "find the official Python docs"})
+
+    def test_tinyfish_strips_key_whitespace(self) -> None:
+        previous = os.environ.get("TINYFISH_API_KEY")
+        os.environ["TINYFISH_API_KEY"] = "test-tinyfish-key\n"
+        try:
+            _, headers, _ = provider_request("tinyfish", "q")
+        finally:
+            if previous is None:
+                os.environ.pop("TINYFISH_API_KEY", None)
+            else:
+                os.environ["TINYFISH_API_KEY"] = previous
+        self.assertEqual(headers["X-API-Key"], "test-tinyfish-key")
+
+    def test_tinyfish_requires_key(self) -> None:
+        previous = os.environ.get("TINYFISH_API_KEY")
+        os.environ.pop("TINYFISH_API_KEY", None)
+        try:
+            with self.assertRaises(RuntimeError):
+                provider_request("tinyfish", "find the official Python docs")
+        finally:
+            if previous is not None:
+                os.environ["TINYFISH_API_KEY"] = previous
+
+    def test_tinyfish_result_normalization(self) -> None:
+        results, request_id, cost = provider_results(
+            "tinyfish",
+            {
+                "query": "q",
+                "results": [{"position": 1, "url": "https://tinyfish.example.org"}],
+                "total_results": 1,
+                "page": 0,
+            },
+        )
+        self.assertEqual(len(results), 1)
+        self.assertEqual(request_id, "")
+        self.assertEqual(cost, "")
+        self.assertEqual(
+            result_fields(
+                "tinyfish",
+                {
+                    "position": 1,
+                    "url": "https://tinyfish.example.org/page",
+                    "title": "TinySearch result",
+                    "snippet": "TinySearch snippet",
+                    "site_name": "tinyfish.example.org",
+                    "date": "2026-08-04",
+                },
+            ),
+            ("https://tinyfish.example.org/page", "https://tinyfish.example.org/page", "TinySearch result", "TinySearch snippet\t2026-08-04"),
+        )
+        self.assertEqual(
+            result_fields("tinyfish", {"url": "https://tinyfish.example.org/a", "title": None, "snippet": None, "date": None}),
+            ("https://tinyfish.example.org/a", "https://tinyfish.example.org/a", "", "\t"),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -134,7 +134,7 @@ python runners/run_benchmark.py \
   --include-reference-queries
 ```
 
-The runner supports `exa`, `context`, `octen`, `kagi_session`, `parallel`, `perplexity`, `brave`, `tavily`, and opt-in `keenable` (`--providers keenable`; not in the default set). Keenable uses `POST /v1/search` with `KEENABLE_API_KEY` when set, and otherwise the public keyless endpoint. Parallel uses both `objective` and a one-item `search_queries`
+The runner supports `exa`, `context`, `octen`, `kagi_session`, `parallel`, `perplexity`, `brave`, `tavily`, and opt-in `keenable` and `tinyfish` (`--providers keenable,tinyfish`; not in the default set). Keenable uses `POST /v1/search` with `KEENABLE_API_KEY` when set, and otherwise the public keyless endpoint. TinySearch uses `GET https://api.search.tinyfish.ai` with `TINYFISH_API_KEY`, the API's default first page (`page=0`, up to 10 results; the API has no result-count parameter), and its default location (US) and language (en). Parallel uses both `objective` and a one-item `search_queries`
 array, with `mode=basic` to keep the request comparable to a direct ranked
 search. Perplexity uses the ranked Search API, not a Sonar answer request. The Kagi
 provider invokes the installed `kagi` CLI subscriber-session path. Keep it
